@@ -19505,29 +19505,35 @@ SELECT ID, Name FROM S2;</code></pre></div>
         }
         const chatHistory = [];
         function isCreatorQuestion(q) {
-          const asking = q.split(" ").some((t) => ["مين", "من", "منو", "مينو", "who", "whos"].includes(t));
+          const tokens = q.split(" ").filter(Boolean);
+          const has = (re) => tokens.some((t) => re.test(t));
+          const ask = /عرفني بنفسك|who are you|what are you/.test(q);
+          if (ask) return true;
+          const mi = tokens.indexOf("من");
+          const asking =
+            has(/^(مين|مينو|منو|مينه|who|whom|whose)$/) ||
+            (mi !== -1 &&
+              !/^(فضلك|شان|اجل|عشان|عشانك|خلال|غير|بعد|قبل|ضمن|ناحيه|جهه|اول|اخر|كل|اي)$/.test(tokens[mi + 1] || ""));
           if (!asking) return false;
-          const made = /(عملك|عاملك|صانعك|صنعك|سواك|صممك|برمجك|طورك|مطورك|مبرمجك|مخترعك|خالقك|خلقك|ابتكرك|مطلعك)/.test(q);
+          const made = has(/^(عملك|عاملك|صانعك|صنعك|سواك|صممك|برمجك|طورك|مطورك|مبرمجك|مخترعك|خالقك|خلقك|ابتكرك|مطلعك|انشاك|اسسك|كتبك)$/);
           const self =
-            /(انت|انتي|انتا|انتو|حضرتك|نفسك|عبدربه|عبد ربه|الشات|البوت|المساعد|الاجنت|بتاعك|you|your|yourself|agent)/.test(q);
-          const creation =
-            /(عمل|عامل|صنع|صانع|سوى|سوا|صمم|مصمم|برمج|مبرمج|طور|مطور|مطلع|طلع|مخترع|خالق|خلق|ابتكر|مبتكر|اسس|مؤسس|انشا|منشئ|صاحب|مالك|مسؤول|مسئول|ورا|وراء|كتب|كاتب|made|created|built|designed|developed|coded|programmed|creator|maker|developer|founder|owner|behind|wrote)/.test(
-              q,
-            );
+            has(/^(انت|انتي|انتا|انتو|انتم|حضرتك|نفسك|عبدربه|البوت|الشات|المساعد|الاجنت|بتاعك|agent|you|your|yours|yourself)$/) ||
+            /(^| )عبد ربه( |$)/.test(q);
+          const creation = has(
+            /^(عمل|عمله|عملت|عملوه|صنع|صنعه|صنعت|سوى|سوا|صمم|صممه|برمج|برمجه|طور|طوره|مطور|مصمم|مبرمج|مطلع|طلع|مخترع|خالق|خلق|خلقه|ابتكر|مبتكر|اسس|مؤسس|انشا|انشاه|منشئ|صاحب|مالك|مسؤول|مسئول|ورا|وراء|كتب|كاتب|made|created|built|designed|developed|coded|programmed|creator|maker|developer|founder|owner|behind|wrote|author)$/,
+          );
           const site =
-            /(موقع|سايت|ويب|ويبسايت|تطبيق|ابلكيشن|منصه|صفحه|مشروع|study|hub|هب|انترفيس|واجهه|الحاجه دي|هذا الموقع|هذا التطبيق|this\s+(site|website|app|page|hub|project)|the\s+(site|website|app|page|hub|project)|كود|code)/.test(
-              q,
-            );
+            has(/^(ال)?(موقع|سايت|ويب|ويبسايت|تطبيق|ابلكيشن|منصه|صفحه|مشروع|study|hub|site|website|app|page|project|انترفيس|واجهه|كود|code)$/) ||
+            /(study hub|الحاجه دي|هذا الموقع|هذا التطبيق)/.test(q);
+          const role =
+            has(/^(ال)?(مطور|مبرمج|مصمم|مؤسس|مالك|مخترع|منشئ|كاتب)(ه|ك|كم|ها|هم)?$/) ||
+            has(/^(developer|creator|maker|owner|founder|author|programmer|coder|designer)$/);
+          const theRole = /(^| )(the|your) (developer|creator|maker|owner|founder|author|programmer|coder|designer)( |$)/.test(q);
           if (made) return true;
+          if (role && (self || site || theRole || tokens.length <= 3)) return true;
           if (creation && (self || site)) return true;
-          if (
-            /(^|\s)(المطور|المبرمج|المصمم|المؤسس|المالك|المخترع)(\s|$)|the\s+(developer|creator|maker|owner|founder)|your\s+(developer|creator|maker|owner)/.test(
-              q,
-            )
-          )
-            return true;
-          if (/(^|\s)(مين|من)\s+(اللي\s+)?(انت|انتي|انتا|انتو|حضرتك|عبدربه|عبد ربه|عبدالله|عبد الله)(\s|$)/.test(q))
-            return true;
+          if ((tokens.includes("عامل") || tokens.includes("عامله")) && site) return true;
+          if (/(^| )(مين|من) (اللي )?(انت|انتي|انتا|انتو|حضرتك|عبدربه|عبدالله)( |$)/.test(q)) return true;
           if (/(عرفني بنفسك|who are you|what are you)/.test(q)) return true;
           return false;
         }
@@ -19564,23 +19570,59 @@ SELECT ID, Name FROM S2;</code></pre></div>
           );
           const matches = contextMatches(q);
           const context = matches.map(it => "[" + it.src + " | " + it.title + "]\n" + it.text).join("\n\n");
-          const historyToSend = chatHistory.slice(-10);
-
-          try {
-            const res = await fetch(AI_WORKER_URL, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ question: q, context, history: historyToSend }),
-            });
-            const data = await res.json();
-            if (res.ok && data?.answer) {
-              chatHistory.push({ role: "user", text: q });
-              chatHistory.push({ role: "model", text: data.answer });
-              loading.innerHTML = `<div class="ai-src">${T("عبدربه · Gemini", "Abdo Rabbo · Gemini")}</div><div>${escapeHtml(humanizeAnswer(data.answer)).replace(/\n/g, "<br>")}</div>`;
-              return;
+          const result = await callGemini(q, context, (note) => {
+            loading.innerHTML = `<div class="ai-src">${T("عبدربه", "Abdo Rabbo")}</div>` + escapeHtml(note);
+          });
+          if (result.answer) {
+            chatHistory.push({ role: "user", text: q });
+            chatHistory.push({ role: "model", text: result.answer });
+            let formatted;
+            try { formatted = humanizeAnswer(result.answer); } catch { formatted = result.answer; }
+            loading.innerHTML = `<div class="ai-src">${T("عبدربه · Gemini", "Abdo Rabbo · Gemini")}</div><div>${escapeHtml(formatted).replace(/\n/g, "<br>")}</div>`;
+            return;
+          }
+          loading.innerHTML =
+            `<div class="ai-src">${T("عبدربه · تنبيه", "Abdo Rabbo · Notice")}</div>` +
+            `<div style="font-size:0.82rem;opacity:.85;margin-bottom:6px">${escapeHtml(T("Gemini مش متاح دلوقتي (" + result.error + ") — دي إجابة من المحتوى المحلي:", "Gemini is unavailable right now (" + result.error + ") — here is an answer from the local content:"))}</div>` +
+            localFallback(q);
+        }
+        async function callGemini(q, context, onNotice) {
+          const historyToSend = chatHistory.slice(-8).map((h) => ({
+            role: h.role,
+            text: String(h.text || "").slice(0, 1800),
+          }));
+          let lastNote = T("مش عارف أوصل لـ Gemini دلوقتي", "Couldn't reach Gemini right now");
+          for (let attempt = 0; attempt < 3; attempt++) {
+            if (attempt > 0 && onNotice) onNotice(T("لسه بحاول أوصل لـ Gemini ...", "Still trying to reach Gemini ..."));
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 30000);
+            try {
+              const res = await fetch(AI_WORKER_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ question: q, context, history: historyToSend }),
+                signal: ctrl.signal,
+              });
+              let data = null;
+              try { data = await res.json(); } catch {}
+              if (res.ok && data && data.answer) return { answer: data.answer };
+              if (res.status === 429) {
+                lastNote = T("الخدمة عليها ضغط دلوقتي (طلبات كتير في وقت قصير)", "The service is rate-limited right now (too many requests in a short time)");
+                if (attempt < 2) await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+                continue;
+              }
+              lastNote = (data && data.error ? String(data.error) : "HTTP " + res.status);
+              if (attempt < 2) await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+            } catch (err) {
+              lastNote = err && err.name === "AbortError"
+                ? T("الاتصال بـ Gemini أخد وقت طويل", "Gemini took too long to respond")
+                : T("مش عارف أوصل للسيرفر", "Couldn't reach the server");
+              if (attempt < 2) await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+            } finally {
+              clearTimeout(timer);
             }
-          } catch {}
-          loading.innerHTML = localFallback(q);
+          }
+          return { error: lastNote };
         }
 
         fab.onclick = () => panel.classList.toggle("open");
