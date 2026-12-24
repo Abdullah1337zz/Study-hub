@@ -19581,6 +19581,13 @@ SELECT ID, Name FROM S2;</code></pre></div>
             loading.innerHTML = `<div class="ai-src">${T("عبدربه · Gemini", "Abdo Rabbo · Gemini")}</div><div>${escapeHtml(formatted).replace(/\n/g, "<br>")}</div>`;
             return;
           }
+          if (result.limit) {
+            loading.innerHTML =
+              `<div class="ai-src">${T("عبدربه · خلص الليميت", "Abdo Rabbo · Limit reached")}</div>` +
+              `<div style="font-size:0.88rem;font-weight:700;margin-bottom:6px">${escapeHtml(T("الليميت اليومي للذكاء الاصطناعي خلص خلاص — ارجع تاني بكره إن شاء الله 🙏", "The daily AI limit is used up — come back tomorrow 🙏"))}</div>` +
+              localFallback(q);
+            return;
+          }
           loading.innerHTML =
             `<div class="ai-src">${T("عبدربه · تنبيه", "Abdo Rabbo · Notice")}</div>` +
             `<div style="font-size:0.82rem;opacity:.85;margin-bottom:6px">${escapeHtml(T("Gemini مش متاح دلوقتي (" + result.error + ") — دي إجابة من المحتوى المحلي:", "Gemini is unavailable right now (" + result.error + ") — here is an answer from the local content:"))}</div>` +
@@ -19606,6 +19613,7 @@ SELECT ID, Name FROM S2;</code></pre></div>
               let data = null;
               try { data = await res.json(); } catch {}
               if (res.ok && data && data.answer) return { answer: data.answer };
+              if (res.status === 429 && data && data.error === "limit") return { limit: true };
               if (res.status === 429) {
                 lastNote = T("الخدمة عليها ضغط دلوقتي (طلبات كتير في وقت قصير)", "The service is rate-limited right now (too many requests in a short time)");
                 if (attempt < 2) await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
