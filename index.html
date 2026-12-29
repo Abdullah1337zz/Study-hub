@@ -5325,6 +5325,26 @@ html[dir="ltr"] #abdo-fab{left:auto;right:16px}
   html[dir="ltr"] #userBtn.needs-name{padding:5px 5px 5px 10px}
 }
 </style>
+<style id="focus-box">
+.focus-box{display:flex;align-items:center;gap:16px;margin:14px 0 0;padding:16px 18px;border-radius:24px;background:var(--hero-card,#fff);border:1px solid var(--hero-line,rgba(255,255,255,.9));box-shadow:0 18px 40px -30px rgba(80,60,160,.55),inset 0 1px 0 rgba(255,255,255,.6);flex-wrap:wrap}
+.fx-side{display:flex;align-items:center;gap:12px}
+.fx-kick{font-size:.72rem;font-weight:800;color:var(--m);background:var(--chip-bg,#efe9ff);border-radius:999px;padding:4px 12px;white-space:nowrap}
+.fx-time{font:800 1.6rem/1 "Alexandria","Cairo",sans-serif;color:var(--hero-ink,#3b2f5c);letter-spacing:.03em;direction:ltr;unicode-bidi:isolate;min-width:4.2ch;text-align:center}
+.fx-time.run{color:#d6538f}
+.fx-mid{flex:1;display:flex;flex-direction:column;gap:3px;min-width:180px}
+.fx-title{font-size:.95rem;font-weight:800;color:var(--hero-ink,#3b2f5c)}
+.fx-sub{font-size:.8rem;color:var(--hero-dim,#5a4f7a);font-weight:600}
+.fx-btn{border:0;cursor:pointer;border-radius:999px;padding:11px 22px;font:800 .9rem "Alexandria","Cairo",sans-serif;color:#fff;background:linear-gradient(135deg,#9d8bff,#ff8fc7);box-shadow:0 12px 24px -14px rgba(157,139,255,.9),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .18s,box-shadow .18s}
+.fx-btn:hover{transform:translateY(-1px)}
+.fx-btn.off{background:var(--clay-ctrl,#fff);color:var(--t,#5a4f7a);border:1px solid var(--clay-ctrl-line,#e6e1f5);box-shadow:none}
+@media (max-width:560px){.focus-box{gap:10px;padding:14px}.fx-btn{width:100%;padding:12px}.fx-time{font-size:1.35rem}}
+@media print{.focus-box{display:none!important}}
+</style>
+<style id="fx-pause">
+.fx-btn.ghost{background:var(--clay-ctrl,#fff);color:var(--hero-dim,#5a4f7a);border:1px solid var(--clay-ctrl-line,#e6e1f5);box-shadow:none}
+.fx-btn.ghost:hover{border-color:rgba(214,83,143,.5);color:#d6538f}
+.fx-btn[hidden]{display:none!important}
+</style>
 </head>
   <body>
     <div class="marquee" aria-hidden="true" hidden>
@@ -5447,7 +5467,18 @@ html[dir="ltr"] #abdo-fab{left:auto;right:16px}
           <button data-sub="english">انجليزي</button></div>
         <div class="section-label">أقسام المادة</div>
         <nav id="nav" aria-label="أقسام المادة"></nav>
-        <div class="quick-row" id="quickRow" aria-label="اختصارات سريعة"></div>
+        <section class="focus-box" id="quickRow" aria-label="جلسة تركيز">
+          <div class="fx-side">
+            <span class="fx-kick" id="fxKick">⏱️ جلسة تركيز</span>
+            <div class="fx-time" id="fxTime">15:00</div>
+          </div>
+          <div class="fx-mid">
+            <strong class="fx-title" id="fxTitle">15 دقيقة تركيز</strong>
+            <span class="fx-sub" id="fxSub">وبعدها 5 دقايق استراحة على طول.</span>
+          </div>
+          <button type="button" class="fx-btn" id="fxBtn">ابدأ جلسة</button>
+          <button type="button" class="fx-btn ghost" id="fxCancel" hidden>إلغاء الجلسة</button>
+        </section>
         <div class="view-heading">
           <div>
             <div class="view-eyebrow">مساحة المحتوى</div>
@@ -22680,19 +22711,91 @@ document.addEventListener('input', event => {
           if (off) b.disabled = true;
           return b;
         }
-        function buildQuick() {
-          const t = tx(), sub = subKey(), name = subName() || sub;
-          const exN = countIn(sub, "exams", ".q-item") || countIn(sub, "exams", "details");
-          const mpN = countIn(sub, "maps", ".mm-card") || countIn(sub, "maps", "details");
-          const p = (pctOfSlug(sub) || 0);
-          const cards = [
-            mkCard("exams", t.exams, t.examsTitle(name), exN ? t.examsMeta(exN) : t.none, t.examsLink, null, !exN || !tabVisible("exams")),
-            mkCard("maps", t.maps, t.mapsTitle(name), mpN ? t.mapsMeta(mpN) : t.none, t.mapsLink, null, !mpN || !tabVisible("maps")),
-            mkCard("explain", t.explain, t.explainTitle(name), t.explainMeta(p), t.explainLink, p, !tabVisible("explain")),
-          ];
-          quick.textContent = "";
-          cards.forEach((c) => quick.append(c));
+        const FX = {
+          ar: {
+            kick: "⏱️ جلسة تركيز",
+            idleT: "15 دقيقة تركيز", idleS: "وبعدها 5 دقايق استراحة على طول.",
+            runT: "وقت التركيز… سيب الموبايل بعيد", runS: "الاستراحة هتبدأ لوحدها لما الوقت يخلص.",
+            brkT: "وقت الاستراحة 👏", brkS: "5 دقايق: اتمدد، اشرب ميه، وارجع.",
+            doneT: "خلصت الجلسة!", doneS: "جاهز لجلسة تانية؟ دوس ابدأ جلسة.",
+            pausedT: "الجلسة متوقفة مؤقتًا", pausedS: "الوقت واقف — كمّل لما تكون جاهز.",
+            start: "ابدأ جلسة", pause: "إيقاف مؤقت", resume: "كمّل الجلسة", stop: "إلغاء الجلسة",
+          },
+          en: {
+            kick: "⏱️ Focus session",
+            idleT: "15 minutes of focus", idleS: "Then a 5-minute break, automatically.",
+            runT: "Focus time… phone away", runS: "The break starts on its own when the timer ends.",
+            brkT: "Break time 👏", brkS: "5 minutes: stretch, drink water, come back.",
+            doneT: "Session done!", doneS: "Ready for another? Hit start.",
+            pausedT: "Session paused", pausedS: "The timer is frozen — resume when you are ready.",
+            start: "Start session", pause: "Pause", resume: "Resume session", stop: "Cancel session",
+          },
+        };
+        const fxTime = $("fxTime"), fxBtn = $("fxBtn"), fxCancel = $("fxCancel"), fxKick = $("fxKick"), fxTitle = $("fxTitle"), fxSub = $("fxSub");
+        const FOCUS_S = 15 * 60, BREAK_S = 5 * 60;
+        let fxPhase = "idle", fxLeft = FOCUS_S, fxTick = null, fxPausedFrom = null;
+        function fxFmt(s) { const m = Math.floor(s / 60), r = s % 60; return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r; }
+        function fxBeep(times) {
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            if (!window.__fxAC) window.__fxAC = new AC();
+            const ac = window.__fxAC, t0 = ac.currentTime;
+            for (let i = 0; i < (times || 2); i++) {
+              const o = ac.createOscillator(), g = ac.createGain();
+              o.type = "sine"; o.frequency.value = 880;
+              g.gain.setValueAtTime(0.0001, t0 + i * 0.28);
+              g.gain.exponentialRampToValueAtTime(0.18, t0 + i * 0.28 + 0.03);
+              g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.28 + 0.26);
+              o.connect(g).connect(ac.destination);
+              o.start(t0 + i * 0.28); o.stop(t0 + i * 0.28 + 0.27);
+            }
+          } catch (e) {}
         }
+        const fxRun = () => fxPhase === "focus" || fxPhase === "break";
+        function paintSession() {
+          if (!fxTime) return;
+          const t = FX[L()], running = fxRun(), paused = fxPhase === "paused";
+          fxKick.textContent = t.kick;
+          fxTime.textContent = fxFmt(fxLeft);
+          fxTime.classList.toggle("run", running || paused);
+          fxTitle.textContent = paused ? t.pausedT : fxPhase === "focus" ? t.runT : fxPhase === "break" ? t.brkT : fxPhase === "done" ? t.doneT : t.idleT;
+          fxSub.textContent = paused ? t.pausedS : fxPhase === "focus" ? t.runS : fxPhase === "break" ? t.brkS : fxPhase === "done" ? t.doneS : t.idleS;
+          fxBtn.textContent = paused ? t.resume : running ? t.pause : t.start;
+          fxBtn.classList.toggle("off", running);
+          if (fxCancel) { fxCancel.hidden = !(running || paused); fxCancel.textContent = t.stop; }
+        }
+        function fxArm() {
+          fxTick = setInterval(() => {
+            fxLeft--;
+            if (fxLeft <= 0) {
+              if (fxPhase === "focus") { fxPhase = "break"; fxLeft = BREAK_S; fxBeep(3); }
+              else { clearInterval(fxTick); fxTick = null; fxPhase = "done"; fxBeep(2); }
+            }
+            paintSession();
+          }, 1000);
+        }
+        function fxStart() {
+          if (fxTick) clearInterval(fxTick);
+          fxPhase = "focus"; fxLeft = FOCUS_S; fxPausedFrom = null; fxArm(); paintSession();
+        }
+        function fxPause() {
+          if (fxTick) { clearInterval(fxTick); fxTick = null; }
+          fxPausedFrom = fxPhase; fxPhase = "paused"; paintSession();
+        }
+        function fxResume() {
+          fxPhase = fxPausedFrom || "focus"; fxPausedFrom = null; fxArm(); paintSession();
+        }
+        function fxStop() {
+          if (fxTick) { clearInterval(fxTick); fxTick = null; }
+          fxPhase = "idle"; fxLeft = FOCUS_S; fxPausedFrom = null; paintSession();
+        }
+        if (fxBtn) fxBtn.addEventListener("click", () => {
+          if (fxPhase === "paused") fxResume();
+          else if (fxRun()) fxPause();
+          else fxStart();
+        });
+        if (fxCancel) fxCancel.addEventListener("click", fxStop);
         function go(k) {
           if (!k || !tabVisible(k)) return;
           location.hash = k;
@@ -22738,13 +22841,10 @@ document.addEventListener('input', event => {
           pend = true;
           setTimeout(() => {
             pend = false;
-            try { paintHero(); buildQuick(); paintDock(); } catch (e) {}
+            try { paintHero(); paintSession(); paintDock(); } catch (e) {}
           }, 40);
         }
-        quick.addEventListener("click", (e) => {
-          const c = e.target && e.target.closest ? e.target.closest(".quick-card") : null;
-          if (c && !c.disabled) go(c.dataset.quick);
-        });
+        (function () {})();
         if (contBtn) contBtn.addEventListener("click", () => go(firstIncomplete()));
         if (askBtn) askBtn.addEventListener("click", () => {
           const panel = $("ai-panel"), fab = $("ai-fab");
@@ -22766,7 +22866,7 @@ document.addEventListener('input', event => {
         new MutationObserver(refreshAll).observe(subs, { childList: true, subtree: true, characterData: true });
         new MutationObserver(refreshAll).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
         paintHero();
-        buildQuick();
+        paintSession();
         paintDock();
         setTimeout(refreshAll, 320);
       })();
