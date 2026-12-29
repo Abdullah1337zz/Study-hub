@@ -5280,6 +5280,7 @@ sup{font-size:.62em;line-height:0;vertical-align:.55em;font-weight:inherit;unico
 .exam-view sup{font-size:.64em;color:inherit}
 .ex-qtext sup,.ex-ans-body sup,.ex-why-body sup{vertical-align:.5em}
 #view pre sup,#view code sup{vertical-align:.6em}
+</style>
 <style id="physics-syms">
 .law-syms{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding:0 0 2px}
 .law-syms .ls{display:inline-flex;align-items:baseline;gap:6px;flex:0 1 auto;padding:3px 9px;border:1px solid #318cba38;border-radius:999px;background:#318cba12;font-size:12px;font-weight:700;line-height:1.65;color:var(--m)}
@@ -5297,7 +5298,33 @@ html[dir="ltr"] #abdo-fab{left:auto;right:16px}
 #ai-panel.open ~ #abdo-fab{opacity:0;transform:scale(.9);pointer-events:none}
 @media (max-width:560px){#abdo-fab{bottom:118px;left:12px;height:44px;padding:0 15px 0 10px;font-size:.88rem}html[dir="ltr"] #abdo-fab{left:auto;right:12px}}
 @media print{#abdo-fab{display:none!important}}
-</style></style>
+</style><style id="exam-quiz">
+.exam-view .ex-quiz{margin:0 0 11px}
+.exam-view .ex-qlab{font-size:.72rem;font-weight:800;color:var(--m);margin:0 0 7px;display:flex;align-items:center;gap:6px}
+.exam-view .ex-qlab::before{content:"🎯";font-size:.8rem}
+.exam-view .ex-opts{display:flex;flex-wrap:wrap;gap:8px}
+.exam-view .ex-opt{appearance:none;cursor:pointer;font-family:inherit;font-weight:800;font-size:.86rem;line-height:1.6;text-align:start;padding:7px 14px;border-radius:14px;border:1.5px dashed color-mix(in srgb,var(--ex-lav) 45%,var(--bd));background:var(--clay-ctrl);color:var(--t);transition:transform .15s ease,border-color .15s ease,background .15s ease}
+.exam-view .ex-opt span{display:inline-block;max-width:100%;overflow-wrap:anywhere}
+.exam-view .ex-opt:hover{border-style:solid;border-color:var(--ex-lav);transform:translateY(-1px)}
+.exam-view .ex-opt.ok{background:color-mix(in srgb,var(--ex-mint) 15%,var(--card-solid));border:1.5px solid var(--ex-mint);color:var(--ex-mint)}
+.exam-view .ex-opt.bad{background:color-mix(in srgb,var(--ex-rose) 13%,var(--card-solid));border:1.5px solid var(--ex-rose);color:var(--ex-rose);text-decoration:line-through}
+.exam-view .ex-opts.done .ex-opt{cursor:default}
+.exam-view .ex-opts.done .ex-opt:not(.ok):not(.bad){opacity:.55}
+@media print{.exam-view .ex-quiz{display:none!important}}
+</style>
+<style id="perf-paint">
+.exam-view .ex-card{content-visibility:auto;contain-intrinsic-size:auto 160px}
+@media print{.exam-view .ex-card{content-visibility:visible}}
+</style>
+<style id="name-hint">
+.greet-hint-btn{margin-inline-start:2px;padding:3px 10px;border:1px dashed rgba(var(--accent-rgb),.55);border-radius:999px;background:rgba(var(--accent-rgb),.08);color:var(--accent);font:inherit;font-weight:800;cursor:pointer;line-height:1.5}
+.greet-hint-btn:hover{background:rgba(var(--accent-rgb),.16)}
+@media (max-width:480px){
+  #userBtn.needs-name .user-name{display:inline;max-width:76px;font-size:.7rem}
+  #userBtn.needs-name{padding:5px 10px 5px 5px}
+  html[dir="ltr"] #userBtn.needs-name{padding:5px 5px 5px 10px}
+}
+</style>
 </head>
   <body>
     <div class="marquee" aria-hidden="true" hidden>
@@ -20630,6 +20657,162 @@ SELECT ID, Name FROM S2;</code></pre></div>
           d.open = true;
         });
 
+        // ===== MCQ self-test layer =====
+        const norm = (v) =>
+          String(v)
+            .toLowerCase()
+            .replace(/[أإآ]/g, "ا")
+            .replace(/ة/g, "ه")
+            .replace(/ى/g, "ي")
+            .replace(/\s+/g, "")
+            .replace(/[.!،,;:؟?"'«»()\-–—−]/g, "");
+        const uniqList = (arr) => {
+          const seen = new Set();
+          return arr.filter((v) => {
+            const k = norm(v);
+            if (!k || seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          });
+        };
+        const pick2 = (arr, avoid, seed) => {
+          const out = [];
+          const seen = new Set(avoid.map(norm));
+          const n = arr.length;
+          if (!n) return out;
+          const s0 = Math.abs(seed) % n;
+          for (let pass = 0; pass < 3 && out.length < 2; pass++) {
+            const stride = pass === 0 ? 1 : pass === 1 ? 3 : 7;
+            for (let j = 0; j < n && out.length < 2; j++) {
+              const v = arr[(s0 + j * stride) % n];
+              const k = norm(v);
+              if (seen.has(k)) continue;
+              seen.add(k);
+              out.push(v);
+            }
+          }
+          return out;
+        };
+        const fmtNum = (v) => String(Math.round(v * 100) / 100);
+        const exprVariants = (str) => {
+          const outs = [];
+          const fr = str.match(/(\d+)\s*\/\s*(\d+)/);
+          if (fr) outs.push(str.slice(0, fr.index) + fr[2] + "/" + fr[1] + str.slice(fr.index + fr[0].length));
+          if (/\+\s*C\s*$/.test(str)) outs.push(str.replace(/\s*\+\s*C\s*$/, ""));
+          const eq = str.indexOf("=");
+          if (eq >= 0) {
+            const rhs = str.slice(eq + 1).trim();
+            if (rhs) outs.push(str.slice(0, eq + 1) + " " + (rhs.charAt(0) === "−" || rhs.charAt(0) === "-" ? rhs.slice(1).trim() : "−" + rhs));
+          }
+          return uniqList(outs.map((v) => v.replace(/\s+/g, " ").trim())).filter((v) => norm(v) !== norm(str));
+        };
+
+        const infos = [];
+        [...root.querySelectorAll(".ex-card")].forEach((c, idx) => {
+          const body = c.querySelector(".ex-row.ans .ex-ans-body");
+          if (!body) return;
+          const pre = body.querySelector("pre");
+          let text = "";
+          if (pre) {
+            const lines = pre.textContent
+              .split(/\r?\n/)
+              .map((x) => x.replace(/\s+/g, " ").trim())
+              .filter(Boolean);
+            text = lines.length ? lines[lines.length - 1] : "";
+          } else {
+            text = body.textContent.replace(/\s+/g, " ").trim();
+          }
+          text = text.replace(/\s*—[\s\S]*$/, "").trim();
+          if (!text) return;
+          if (/^[A-Ea-e][.)]?$/.test(text)) return;
+          let kind = "long";
+          let letter = "";
+          let core = text;
+          let num = null;
+          let unit = "";
+          const tfm = text.match(/^(?:[A-Ea-e]\s*[\)\-–:.]\s*)?(true|false|صح|غلط)/i);
+          if (tfm) {
+            kind = "tf";
+            const w = tfm[1].toLowerCase();
+            core = w === "true" || w === "صح" ? (EN ? "True" : "صح") : EN ? "False" : "غلط";
+          } else {
+            const lm = text.match(/^([A-Ea-e])\s*[\)\-–:.]\s*([\s\S]+)$/);
+            if (lm && lm[2].trim()) {
+              kind = "letter";
+              letter = lm[1].toUpperCase();
+              core = lm[2].trim();
+            } else if (pre) {
+              kind = "expr";
+            } else {
+              const nm = text.match(/^([−+-]?\d+(?:[.,]\d+)?)\s*([^\d].*)?$/);
+              if (nm && isFinite(parseFloat(nm[1].replace(",", ".")))) {
+                kind = "num";
+                num = parseFloat(nm[1].replace(",", "."));
+                unit = (nm[2] || "").trim();
+              } else if (text.split(/\s+/).length <= 9 && text.length <= 64) {
+                kind = "text";
+              }
+            }
+          }
+          if (kind === "long") return;
+          infos.push({ idx, card: c, kind, letter, core, num, unit, raw: text });
+        });
+        const pool = { letter: [], text: [], expr: [] };
+        infos.forEach((inf) => {
+          if (inf.kind === "letter") pool.letter.push(inf.core);
+          else if (inf.kind === "text") pool.text.push(inf.core);
+          else if (inf.kind === "expr") pool.expr.push(inf.core);
+        });
+        Object.keys(pool).forEach((k) => (pool[k] = uniqList(pool[k])));
+        infos.forEach((inf) => {
+          let opts = [];
+          const correct = inf.core;
+          if (inf.kind === "tf") {
+            opts = EN ? ["True", "False"] : ["صح", "غلط"];
+          } else if (inf.kind === "letter") {
+            const o = pick2(pool.letter.concat(pool.text), [correct], inf.idx * 3 + 1);
+            if (o.length >= 2) opts = [correct].concat(o);
+          } else if (inf.kind === "text") {
+            const o = pick2(pool.text.concat(pool.letter), [correct], inf.idx * 5 + 2);
+            if (o.length >= 2) opts = [correct].concat(o);
+          } else if (inf.kind === "num") {
+            const base = inf.num;
+            const step = Math.abs(base) >= 10 ? 10 : 1;
+            const cands = [base * 2, base / 2, base + step, base - step, base + step * 3, base - step * 3]
+              .map(fmtNum)
+              .filter((v) => v !== fmtNum(base) && isFinite(parseFloat(v)) && v !== "0");
+            const o = [...new Set(cands)].slice(0, 2);
+            if (o.length >= 2) opts = [correct].concat(o.map((v) => (inf.unit ? v + " " + inf.unit : v)));
+          } else if (inf.kind === "expr") {
+            let vars = exprVariants(correct);
+            if (vars.length < 2) vars = vars.concat(pick2(pool.expr, [correct], inf.idx * 7 + 3));
+            vars = [...new Set(vars)].slice(0, 2);
+            if (vars.length >= 2) opts = [correct].concat(vars);
+          }
+          opts = uniqList(opts);
+          if (opts.length < 2) return;
+          const rot = inf.idx % opts.length;
+          const ordered = opts.slice(rot).concat(opts.slice(0, rot));
+          const quiz = node("div", "ex-quiz");
+          quiz.append(node("div", "ex-qlab", EN ? "Quick check — pick the right answer" : "اختبر نفسك — اختار الإجابة الصح"));
+          const wrap2 = node("div", "ex-opts");
+          ordered.forEach((v) => {
+            const b = node("button", "ex-opt");
+            b.type = "button";
+            const sp = node("span");
+            sp.dir = "auto";
+            sp.textContent = v;
+            b.append(sp);
+            b.dataset.c = norm(v) === norm(correct) ? "1" : "0";
+            wrap2.append(b);
+          });
+          quiz.append(wrap2);
+          const toggle = inf.card.querySelector(":scope > .ex-toggle");
+          if (toggle) toggle.before(quiz);
+          else inf.card.append(quiz);
+          inf.card.dataset.quiz = "1";
+        });
+
         const bar = node("div", "exam-bar");
         const hasK = root.querySelectorAll(".exam-khaled").length > 0;
         const hasA = root.querySelectorAll(".exam-ahmed").length > 0;
@@ -20694,6 +20877,23 @@ SELECT ID, Name FROM S2;</code></pre></div>
           eBtn.textContent = (openAll ? "📂 " : "📁 ") + (openAll ? L.closeAll : L.openAll);
         };
         root.addEventListener("click", (e) => {
+          const o = e.target.closest(".ex-opt");
+          if (o && root.contains(o)) {
+            const w = o.closest(".ex-opts");
+            const c = o.closest(".ex-card");
+            if (!w || !c || w.dataset.done) return;
+            w.dataset.done = "1";
+            w.classList.add("done");
+            const ok = o.dataset.c === "1";
+            o.classList.add(ok ? "ok" : "bad");
+            if (!ok) {
+              const right = w.querySelector('.ex-opt[data-c="1"]');
+              if (right) right.classList.add("ok");
+            }
+            c.classList.add("ex-open");
+            sync(c.querySelector(":scope > .ex-toggle"), true);
+            return;
+          }
           const b = e.target.closest(".ex-toggle");
           if (!b || !root.contains(b)) return;
           const c = b.closest(".ex-card");
@@ -20739,6 +20939,10 @@ SELECT ID, Name FROM S2;</code></pre></div>
         $("current-subject").textContent = subjectName;
         $("workspace-title").textContent = subjectName;
         const tpl = (LANG === "en" && $(curSub + "-" + k + "-en")) || $(curSub + "-" + k);
+        if (tpl && tpl.tagName === "TEMPLATE" && tpl.dataset.md !== "1" && window.__mathWalk) {
+          window.__mathWalk(tpl.content);
+          tpl.dataset.md = "1";
+        }
         let frag;
         if (tpl) frag = tpl.content.cloneNode(true);
         else {
@@ -22206,7 +22410,7 @@ document.addEventListener('input', event => {
             morning: "صباح الخير",
             afternoon: "نهارك سعيد",
             evening: "مساء الخير",
-            chipAdd: "ضيف اسمك من فوق",
+            chipAdd: "ضيف اسمك من هنا",
           },
           en: {
             add: "Add your name",
@@ -22221,7 +22425,7 @@ document.addEventListener('input', event => {
             morning: "Good morning",
             afternoon: "Good afternoon",
             evening: "Good evening",
-            chipAdd: "add your name above",
+            chipAdd: "Add your name here",
           },
         };
         const el = (id) => document.getElementById(id);
@@ -22281,9 +22485,12 @@ document.addEventListener('input', event => {
             b.textContent = name;
             greetEl.append(b);
           } else {
-            const hint = document.createElement("small");
-            hint.className = "greet-hint";
-            hint.textContent = "· " + t.chipAdd;
+            greetEl.append(document.createTextNode(" · "));
+            const hint = document.createElement("button");
+            hint.type = "button";
+            hint.className = "greet-hint greet-hint-btn";
+            hint.textContent = t.chipAdd;
+            hint.addEventListener("click", open);
             greetEl.append(hint);
           }
           greetEl.append(document.createTextNode(" 👋"));
@@ -22602,6 +22809,7 @@ document.addEventListener('input', event => {
     while (holder.firstChild) frag.appendChild(holder.firstChild);
     p.replaceChild(frag, node);
   }
+  window.__mathWalk = walk;
   function walk(root){
     if (!root) return;
     if (root.nodeType === 3) { convert(root); return; }
@@ -22613,8 +22821,16 @@ document.addEventListener('input', event => {
   }
   var v = document.getElementById("view");
   if (!v) return;
-  new MutationObserver(function(ms){
-    for (var i = 0; i < ms.length; i++) { var an = ms[i].addedNodes; for (var j = 0; j < an.length; j++) walk(an[j]); }
+  var pending = false;
+  function flush(){
+    pending = false;
+    if (v.textContent.indexOf("^") < 0) return;
+    walk(v);
+  }
+  new MutationObserver(function(){
+    if (pending) return;
+    pending = true;
+    queueMicrotask(flush);
   }).observe(v, { childList: true, subtree: true });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function(){ walk(v); });
   else walk(v);
