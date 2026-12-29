@@ -30,6 +30,7 @@
     <title>Study Hub — BY Abdullah</title>
     <meta name="claude:search" content="Study Hub BY Abdullah: CS study platform.">
     <meta name="theme-color" content="#6c5ce7">
+    <script>try{var __th=localStorage.getItem("hub-theme-v1");if(__th==="light"||__th==="dark")document.documentElement.dataset.theme=__th;}catch(e){}</script>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📚%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20962,6 +20963,7 @@ SELECT ID, Name FROM S2;</code></pre></div>
       function show() {
         const requested = location.hash.slice(1);
         const k = S[requested] && (requested !== "lab" || ["physics", "packages"].includes(curSub)) && (requested !== "laws" || curSub === "physics") ? requested : "books";
+        try { localStorage.setItem("hub-last-view-v1", curSub + "|" + k); } catch (e) {}
         const descriptions = DESCRIPTIONS[LANG];
         $("view-title").textContent = S[k][LANG];
         $("view-description").textContent = descriptions[k] || "";
@@ -21035,6 +21037,7 @@ SELECT ID, Name FROM S2;</code></pre></div>
         const r = document.documentElement,
           d = r.dataset.theme ? r.dataset.theme == "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
         r.dataset.theme = d ? "light" : "dark";
+        try { localStorage.setItem("hub-theme-v1", r.dataset.theme); } catch (e) {}
       };
       addEventListener(
         "scroll",
@@ -21045,6 +21048,15 @@ SELECT ID, Name FROM S2;</code></pre></div>
         },
         { passive: true },
       );
+      try {
+        const lv = (localStorage.getItem("hub-last-view-v1") || "").split("|");
+        if (lv[0] && SUBJ[lv[0]]) curSub = lv[0];
+        if (!location.hash && lv[0] && lv[1] && S[lv[1]]) {
+          const okTab = (lv[1] !== "lab" || ["physics", "packages"].includes(lv[0])) && (lv[1] !== "laws" || lv[0] === "physics");
+          const hasTpl = document.getElementById(lv[0] + "-" + lv[1]) || document.getElementById(lv[0] + "-" + lv[1] + "-en");
+          if (okTab && hasTpl) history.replaceState(null, "", "#" + lv[1]);
+        }
+      } catch (e) {}
       onhashchange = show;
       show();
 
@@ -22764,6 +22776,7 @@ document.addEventListener('input', event => {
           fxBtn.textContent = paused ? t.resume : running ? t.pause : t.start;
           fxBtn.classList.toggle("off", running);
           if (fxCancel) { fxCancel.hidden = !(running || paused); fxCancel.textContent = t.stop; }
+          try { localStorage.setItem("hub-focus-v1", JSON.stringify({ p: paused ? fxPausedFrom : fxPhase, l: fxLeft })); } catch (e) {}
         }
         function fxArm() {
           fxTick = setInterval(() => {
@@ -22865,6 +22878,12 @@ document.addEventListener('input', event => {
         new MutationObserver(refreshAll).observe(view, { childList: true, subtree: true, characterData: true });
         new MutationObserver(refreshAll).observe(subs, { childList: true, subtree: true, characterData: true });
         new MutationObserver(refreshAll).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+        try {
+          const sv = JSON.parse(localStorage.getItem("hub-focus-v1") || "null");
+          if (sv && (sv.p === "focus" || sv.p === "break") && sv.l > 0) {
+            fxPhase = "paused"; fxPausedFrom = sv.p; fxLeft = sv.l;
+          }
+        } catch (e) {}
         paintHero();
         paintSession();
         paintDock();
